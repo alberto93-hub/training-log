@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Training log</title>
+<meta name="claude:search" content="A four-day push/pull gym log for phones. Log sets, see last session's numbers, get the next target, and follow a five-week block with a deload.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f0;--card:#fff;--ink:#14261f;--mut:#5b6e66;--line:#c9d5cf;--go:#1f6f54;--flag:#e8590c;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a16;--card:#182821;--ink:#e7efeb;--mut:#9bb0a7;--line:#2e443a;--go:#4fbf95;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a16;--card:#182821;--ink:#e7efeb;--mut:#9bb0a7;--line:#2e443a;--go:#4fbf95;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 14px 110px}h1,h2{font-family:'Barlow Condensed',sans-serif;margin:0}h1{font-size:40px}h2{font-size:23px}
+p{margin:4px 0 12px;color:var(--mut)}button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:44px}
+button{padding:0 14px;cursor:pointer}section{border-top:3px solid var(--ink);padding:10px 0 18px}section.pair{border-left:6px solid var(--flag);padding-left:10px}
+.row{display:grid;grid-template-columns:24px 1fr 1fr 56px;gap:8px;align-items:center;margin-top:8px}input{width:100%;text-align:center;font-size:18px}
+.on{background:var(--go);border-color:var(--go);color:var(--bg)}.main{width:100%;margin-top:8px;font-weight:600}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}nav button{flex:1}
+.grid{display:grid;grid-template-columns:64px repeat(4,1fr);gap:6px;align-items:center}.next{border:3px solid var(--flag)}
+.edit{display:grid;grid-template-columns:1fr 64px 80px;gap:6px;margin-top:8px}
+</style></head><body><main id="app">Loading your log…</main>
+<nav><button id="t1">Today</button><button id="t2">Mesocycle</button><span id="timer" style="align-self:center;min-width:56px;text-align:right"></span></nav>
+<script>
+const E=(n,s,r,step=2.5,pair=0)=>({n,s,r,step,pair});
+const PLAN=[["Push A",[E("Reverse lunge (per leg)",3,"8-12"),E("Bench press",4,"6-10"),E("Overhead press",3,"6-10"),E("Lateral raise",3,"12-20",1,1),E("Triceps extension",3,"10-15",2.5,1)]],
+["Pull A",[E("Romanian deadlift",4,"6-10",5),E("Chest-supported row",4,"6-10",2.5,1),E("Pull-up (added kg)",3,"6-10",2.5,1),E("Curl",3,"10-15",1,2),E("Reverse fly",3,"12-20",1,2)]],
+["Push B",[E("Bulgarian split squat",3,"8-12",2,1),E("Lateral raise",4,"12-20",1,1),E("Incline press",4,"6-10"),E("Dips (added kg)",3,"6-12")]],
+["Pull B",[E("Single-leg RDL",3,"8-12",2),E("Barbell row",4,"6-10"),E("Lat pulldown",3,"8-12"),E("Curl",3,"10-15",1,1),E("Face pull",3,"12-20",2.5,1)]]];
+const RIR=[3,2,2,1,4],KEY="trainlog";
+let S={t:0,block:1,plan:PLAN,logs:{}},view=1,pick=null,editing=false,ref=null,note="",tm;
+const $=id=>document.getElementById(id),h=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const key=(w,d)=>S.block+"-"+w+"-"+d;
+function next(){for(let w=0;w<5;w++)for(let d=0;d<4;d++)if(!S.logs[key(w,d)]?.done)return[w,d];return null}
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ clearTimeout(save.q);save.q=setTimeout(push,800)}
+let chain=Promise.resolve();
+function push(){if(ref)chain=chain.then(()=>ref.set({json:JSON.stringify(S)})).then(()=>status(""),()=>status("Not saved to your account. A copy is on this phone."))}
+function status(m){note=m;const el=$("note");if(el)el.textContent=m}
+function last(name){return Object.entries(S.logs).filter(([k,l])=>l.done&&k.split("-")[1]!="4"&&l.ex[name]).sort((a,b)=>b[1].done-a[1].done)[0]?.[1].ex[name]}
+function rows(e,w){const count=w==4?Math.ceil(e.s/2):e.s,[lo,hi]=e.r.split("-").map(Number),p=last(e.n)?.filter(x=>x[2]);
+ let kg="",reps=lo,hint="First time: pick a weight you could lift for a few more reps.";
+ if(p?.length){const top=p.length>=e.s&&p.every(x=>x[1]>=hi);kg=p[0][0];
+  if(w==4){reps=lo;hint="Deload: same or slightly lighter."}
+  else if(top){kg=Number(kg||0)+e.step;hint="Top of range reached: go up to "+kg+" kg."}
+  else{reps=Math.min(hi,Math.min(...p.map(x=>x[1]))+1);hint="Same weight, aim for more reps."}
+  hint="Last: "+p.map(x=>x[0]+"×"+x[1]).join(", ")+". "+hint}
+ return{hint,sets:Array.from({length:count},()=>[kg,reps,0])}}
+function render(){
+ $("t1").className=view==1?"on":"";$("t2").className=view==2?"on":"";
+ const n=next();let o="";
+ if(view==2){o="<h1>Block "+S.block+"</h1><p>Tap a session to open it. Week 5 is the deload.</p><div class=grid><span></span>"+S.plan.map(d=>"<b>"+h(d[0])+"</b>").join("");
+  for(let w=0;w<5;w++){o+="<span>Week "+(w+1)+"</span>";for(let d=0;d<4;d++){const done=S.logs[key(w,d)]?.done,cur=n&&n[0]==w&&n[1]==d;o+=`<button class="${done?"on":cur?"next":""}" data-go="${w},${d}">${done?"✓":cur?"Next":"–"}</button>`}}
+  o+="</div>"+(n?"":"<button class=main data-new=1>Start the next block</button>")}
+ else if(!(pick||n))o="<h1>Block complete</h1><p>Open Mesocycle to start the next one.</p>";
+ else{const[w,d]=pick||n,day=S.plan[d],log=S.logs[key(w,d)]||{done:0,ex:{}};
+  o=`<h1>${h(day[0])}</h1><p>Week ${w+1}${w==4?", deload":""}. Leave about ${RIR[w]} reps in reserve.</p>`;
+  day[1].forEach((e,i)=>{const r=rows(e,w),sets=log.ex[e.n]||r.sets;
+   o+=`<section class="${e.pair?"pair":""}">`;
+   if(editing)o+=`<div class=edit><input aria-label="Exercise" data-f="n" data-i="${i}" value="${h(e.n)}"><input aria-label="Sets" type=number min=1 data-f="s" data-i="${i}" value="${e.s}"><input aria-label="Rep range" data-f="r" data-i="${i}" value="${h(e.r)}"></div></section>`;
+   else{o+=`<h2>${h(e.n)}</h2><p>${sets.length} × ${h(e.r)}${e.pair?", superset "+"AB"[e.pair-1]:""}<br>${h(r.hint)}</p><div class=row><span></span><span>kg</span><span>reps</span><span></span></div>`;
+    sets.forEach((s,j)=>o+=`<div class=row><span>${j+1}</span>`+[0,1].map(c=>`<input type=number inputmode=decimal step=any aria-label="${c?"Reps":"kg"}" data-v="${i},${j},${c}" value="${h(s[c])}">`).join("")+`<button class="${s[2]?"on":""}" aria-label="Set done" data-set="${i},${j}">✓</button></div>`);o+=`<div class=edit style="grid-template-columns:1fr 1fr"><button data-add="${i}">Add set</button><button data-del="${i}">Remove set</button></div></section>`}});
+  o+=`<button class=main data-edit=1>${editing?"Save exercises":"Edit exercises"}</button>`+(editing?"":`<button class="main on" data-finish=1>Finish session</button>`)}
+ $("app").innerHTML=o+`<p id=note role=status>${h(note)}</p>`}
+function current(i){const[w,d]=pick||next(),e=S.plan[d][1][i],k=key(w,d),log=S.logs[k]||(S.logs[k]={done:0,ex:{}});return log.ex[e.n]||(log.ex[e.n]=rows(e,w).sets)}
+function rest(sec){clearInterval(tm);const end=Date.now()+sec*1000;const tick=()=>{const l=Math.max(0,Math.round((end-Date.now())/1000));$("timer").textContent=l?Math.floor(l/60)+":"+String(l%60).padStart(2,"0"):"Go";if(!l)clearInterval(tm)};tick();tm=setInterval(tick,500)}
+document.addEventListener("change",ev=>{const t=ev.target,v=t.dataset.v;
+ if(v){const[i,j,c]=v.split(",").map(Number);current(i)[j][c]=t.value===""?"":Number(t.value);save()}
+ else if(t.dataset.f){const f=t.dataset.f,e=S.plan[(pick||next())[1]][1][t.dataset.i],val=t.value.trim();
+  if(f=="s")e.s=Math.max(1,parseInt(val)||e.s);else if(f=="r"){if(/^\d+-\d+$/.test(val))e.r=val}else if(val)e.n=val;save()}});
+document.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const d=b.dataset;
+ if(b.id=="t1"){view=1;pick=null}else if(b.id=="t2")view=2;
+ else if(d.go){pick=d.go.split(",").map(Number);view=1}
+ else if(d.set){const[i,j]=d.set.split(",").map(Number),s=current(i)[j];s[2]=s[2]?0:1;if(s[2])rest(i<2?150:75);save()}
+ else if(d.add){const a=current(+d.add),x=a[a.length-1];a.push([x[0],x[1],0]);save()}
+ else if(d.del){const a=current(+d.del);if(a.length>1&&!a[a.length-1][2]){a.pop();save()}else status(a.length>1?"Untick the last set before removing it.":"Keep at least one set.")}
+ else if(d.edit)editing=!editing;
+ else if(d.finish){const[w,dd]=pick||next(),l=S.logs[key(w,dd)];
+  if(!l||!Object.values(l.ex).some(x=>x.some(s=>s[2]))){status("Tick at least one set before finishing.");return}
+  l.done=Date.now();pick=null;view=2;save()}
+ else if(d.new){S.block++;pick=null;save()}
+ render()});
+(async()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x)S=x}catch(e){}
+ render();
+ try{const db=await window.claude?.use("db"),user=await window.claude?.use("user");
+  if(!db||!user)return status("Saving on this phone only.");
+  const r=db.doc("data/users/"+await user.id()+"/state"),snap=await r.get();
+  const c=snap.exists?JSON.parse(snap.data().json):null;ref=r;
+  if(c&&c.t>S.t){S=c;render()}else if(S.t)push()}
+ catch(e){status("Couldn’t reach your account. Saving on this phone only.")}})();
+</script></body></html>
