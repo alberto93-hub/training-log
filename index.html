@@ -12,11 +12,11 @@ p{margin:4px 0 12px;color:var(--mut)}button,input{font:inherit;color:inherit;bor
 button{padding:0 14px;cursor:pointer}section{border-top:3px solid var(--ink);padding:10px 0 18px}section.pair{border-left:6px solid var(--flag);padding-left:10px}
 .row{display:grid;grid-template-columns:24px 1fr 1fr 56px;gap:8px;align-items:center;margin-top:8px}input{width:100%;text-align:center;font-size:18px}
 .on{background:var(--go);border-color:var(--go);color:var(--bg)}.main{width:100%;margin-top:8px;font-weight:600}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}nav button{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}nav button{flex:1;padding:0 2px;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
 .grid{display:grid;grid-template-columns:64px repeat(4,1fr);gap:6px;align-items:center}.next{border:3px solid var(--flag)}
 .edit{display:grid;grid-template-columns:1fr 64px 80px;gap:6px;margin-top:8px}
 </style></head><body><main id="app">Loading your log…</main>
-<nav><button id="t1">Today</button><button id="t2">Mesocycle</button><span id="timer" style="align-self:center;min-width:56px;text-align:right"></span></nav>
+<nav><button id="t0">Plans</button><button id="t1">Today</button><button id="t2">Mesocycle</button><button id="t3">Sets</button><button id="t4">Manual</button></nav>
 <script>
 const E=(n,s,r,step=2.5,pair=0)=>({n,s,r,step,pair});
 const PLAN=[["Push A",[E("Reverse lunge (per leg)",3,"8-12"),E("Bench press",4,"6-10"),E("Overhead press",3,"6-10"),E("Lateral raise",3,"12-20",1,1),E("Triceps extension",3,"10-15",2.5,1)]],
@@ -24,10 +24,10 @@ const PLAN=[["Push A",[E("Reverse lunge (per leg)",3,"8-12"),E("Bench press",4,"
 ["Push B",[E("Bulgarian split squat",3,"8-12",2,1),E("Lateral raise",4,"12-20",1,1),E("Incline press",4,"6-10"),E("Dips (added kg)",3,"6-12")]],
 ["Pull B",[E("Single-leg RDL",3,"8-12",2),E("Barbell row",4,"6-10"),E("Lat pulldown",3,"8-12"),E("Curl",3,"10-15",1,1),E("Face pull",3,"12-20",2.5,1)]]];
 const RIR=[3,2,2,1,4],KEY="trainlog";
-let S={t:0,block:1,plan:PLAN,logs:{}},view=1,pick=null,editing=false,ref=null,note="",tm;
+let S={t:0,block:1,plan:PLAN,logs:{}},view=1,pick=null,editing=false,ref=null,note="";
 const $=id=>document.getElementById(id),h=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const key=(w,d)=>S.block+"-"+w+"-"+d;
-function next(){for(let w=0;w<5;w++)for(let d=0;d<4;d++)if(!S.logs[key(w,d)]?.done)return[w,d];return null}
+const key=(w,d)=>block()+"-"+w+"-"+d+(S.prog?"-"+S.prog:"");
+function next(){for(let w=0;w<5;w++)for(let d=0;d<S.plan.length;d++)if(!S.logs[key(w,d)]?.done)return[w,d];return null}
 function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  clearTimeout(save.q);save.q=setTimeout(push,800)}
 let chain=Promise.resolve();
@@ -42,11 +42,39 @@ function rows(e,w){const count=w==4?Math.ceil(e.s/2):e.s,[lo,hi]=e.r.split("-").
   else{reps=Math.min(hi,Math.min(...p.map(x=>x[1]))+1);hint="Same weight, aim for more reps."}
   hint="Last: "+p.map(x=>x[0]+"×"+x[1]).join(", ")+". "+hint}
  return{hint,sets:Array.from({length:count},()=>[kg,reps,0])}}
+const X={lun:["Reverse lunge (per leg)","8-12"],bss:["Bulgarian split squat","8-12",2],lp:["Leg press","8-12",5],le:["Leg extension","10-15"],rdl:["Romanian deadlift","6-10",5],sl:["Single-leg RDL","8-12",2],gm:["Good morning","8-12"],ht:["Hip thrust","8-12",5],bp:["Bench press","6-10"],inc:["Incline press","6-10"],ohp:["Overhead press","6-10"],dip:["Dips (added kg)","6-12"],lat:["Lateral raise","12-20",1],tri:["Triceps extension","10-15"],row:["Chest-supported row","6-10"],bb:["Barbell row","6-10"],pu:["Pull-up (added kg)","6-10"],pd:["Lat pulldown","8-12"],fly:["Reverse fly","12-20",1],fp:["Face pull","12-20"],cu:["Curl","10-15",1]};
+const day=(name,list)=>[name,list.split(" ").map(c=>{const[k,n]=c.split(":"),[nm,r,st]=X[k];return E(nm,+n,r,st||2.5)})];
+const TPL={l3:["Legs focus, 3 days",[day("Push","lun:4 lp:4 bp:4 ohp:3 dip:3 lat:4"),day("Pull","rdl:5 ht:3 row:4 pu:4 fly:5 cu:3"),day("Full","bss:3 le:3 sl:4 gm:3 inc:4 bb:3 cu:2 tri:3")]],
+u3:["Upper focus, 3 days",[day("Push","lun:4 bp:4 ohp:4 dip:4 lat:4 tri:3"),day("Pull","rdl:5 row:4 pu:4 fly:4 cu:4"),day("Full","bss:3 lp:3 sl:3 gm:2 inc:4 pd:4 lat:3 cu:3")]],
+l4:["Legs focus, 4 days",[day("Push A","lun:4 lp:3 bp:4 ohp:3 lat:3"),day("Pull A","rdl:5 ht:3 row:4 pu:3 fly:4"),day("Push B","bss:4 le:3 inc:4 dip:3 lat:3 tri:3"),day("Pull B","sl:4 gm:3 bb:3 pd:3 cu:4")]],
+u4:["Upper focus, 4 days",[day("Push A","lun:4 bp:4 ohp:4 lat:4 tri:3"),day("Pull A","rdl:5 row:4 pu:4 cu:4 fly:4"),day("Push B","bss:3 lp:3 inc:4 dip:4 lat:4 tri:3"),day("Pull B","sl:3 gm:2 bb:4 pd:4 cu:3 fp:3")]]};
+const copy=o=>JSON.parse(JSON.stringify(o)),block=()=>S.prog?(S.blocks?.[S.prog]||1):S.block;
+function choose(id){S.saved=S.saved||{};S.saved[S.prog||"mine"]=S.plan;S.prog=id=="mine"?"":id;S.plan=S.saved[id]||copy(id=="mine"?PLAN:TPL[id][1]);pick=null;editing=false;save()}
+let pending=null;
+function backup(){if(window.claude)return "";return '<section><h2>Backup</h2><p>Save a copy of your logs and programs to Files or send it to yourself.</p><button class=main data-backup=1>Back up my logs</button><p style="margin-top:12px">Restore from a backup file:</p><input type=file id=restore accept=".txt,.json">'+(pending?'<button class="main on" data-restore=1>Replace my current logs with this backup</button>':'')+'</section>'}
+async function exportLog(){const f=new File([JSON.stringify(S)],"training-log-backup-"+new Date().toISOString().slice(0,10)+".txt",{type:"text/plain"});
+ try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}catch(e){if(e.name!="AbortError")status("Backup failed. Try again.")}}
+async function readBackup(file){pending=null;try{const x=JSON.parse(await file.text(),(k,v)=>typeof v=="string"&&k!="json"?v.replace(/[<>]/g,""):v);if(!Array.isArray(x.plan)||!x.logs)throw 0;pending=x;note=""}catch(e){note="That file isn’t a training log backup."}render()}
+function programs(){return "<h1>Programs</h1><p>Each program keeps its own progress. Weights carry over for exercises with the same name.</p>"+[["mine","My program"],...Object.entries(TPL).map(([k,v])=>[k,v[0]])].map(([k,n])=>{const on=(S.prog||"mine")==k,pl=on?S.plan:S.saved?.[k]||(k=="mine"?PLAN:TPL[k][1]);return `<section><h2>${n}</h2>${pl.map(d=>`<p><b>${h(d[0])}</b> (${d[1].reduce((a,e)=>a+e.s,0)} sets): ${d[1].map(e=>h(e.n)+" "+e.s+"×"+h(e.r)).join(", ")}</p>`).join("")}<button class="main ${on?"on":""}" data-prog="${k}">${on?"Selected":"Choose this program"}</button></section>`}).join("")+backup()}
+const M=["Chest","Back","Front and side delts","Rear delts","Biceps","Triceps","Quads","Hamstrings","Glutes"];
+const MAP=[[/leg curl/,[7],[]],[/lunge|squat|leg press|step.?up/,[6,8],[]],[/leg extension/,[6],[]],[/hip thrust/,[8],[]],[/rdl|deadlift|good morning/,[7,8],[]],[/reverse fl|face pull/,[3],[]],[/lateral raise/,[2],[]],[/overhead press|shoulder press/,[2],[5]],[/dip/,[0,5],[2]],[/bench|incline|chest press/,[0],[2,5]],[/row|pull-?up|pulldown|chin/,[1],[4,3]],[/tricep/,[5],[]],[/curl/,[4],[]]];
+function volume(){const t=M.map(()=>[0,0]),other=[];
+ S.plan.forEach(d=>d[1].forEach(e=>{const m=MAP.find(x=>x[0].test(e.n.toLowerCase()));if(!m)return other.push(e.n);
+  m[1].forEach(i=>{t[i][0]+=e.s;t[i][1]+=e.s});m[2].forEach(i=>t[i][1]+=e.s/2)}));
+ return "<h1>Weekly sets</h1><p>Planned sets in a normal week. The total counts secondary muscles as half a set.</p><table><tr><th>Muscle<th>Direct<th>Total</tr>"+M.map((n,i)=>"<tr><td>"+n+"<td>"+t[i][0]+"<td><b>"+t[i][1]+"</b></tr>").join("")+"</table>"+(other.length?"<p>Not counted: "+other.map(h).join(", ")+"</p>":"")}
+const HELP=[["Programs","Choose a program in Plans. The other tabs follow it, and each program keeps its own progress."],["Logging a session","Today shows your next session. Change the weight and reps if needed, then tap ✓ for each set. Tap Finish session when you’re done."],
+["Sets","Add set and Remove set change the current session only. Untick a set before removing it."],
+["Changing exercises","Tap Edit exercises to change a name, number of sets or rep range, then Save exercises. A new name starts its own history."],
+["Effort","Leave the reps in reserve shown at the top: 3 in week 1, 2 in weeks 2 and 3, 1 in week 4. Week 5 is a deload with about half the sets."],
+["Progression","When all planned sets reach the top of the rep range, the app suggests more weight. Otherwise, keep the weight and add reps. The app doesn’t record effort, so lower the weight if a set felt too hard."],
+["Blocks","Mesocycle shows the 5 weeks. Tap a session to open it. After the last one, start the next block."],
+["Your data","Outside Claude, logs are saved only on this phone. Always open the app from the same icon, and don’t delete it or clear Safari data. Back up now and then from the bottom of Plans."]];
 function render(){
- $("t1").className=view==1?"on":"";$("t2").className=view==2?"on":"";
+ [0,1,2,3,4].forEach(v=>$("t"+v).className=view==v?"on":"");
  const n=next();let o="";
- if(view==2){o="<h1>Block "+S.block+"</h1><p>Tap a session to open it. Week 5 is the deload.</p><div class=grid><span></span>"+S.plan.map(d=>"<b>"+h(d[0])+"</b>").join("");
-  for(let w=0;w<5;w++){o+="<span>Week "+(w+1)+"</span>";for(let d=0;d<4;d++){const done=S.logs[key(w,d)]?.done,cur=n&&n[0]==w&&n[1]==d;o+=`<button class="${done?"on":cur?"next":""}" data-go="${w},${d}">${done?"✓":cur?"Next":"–"}</button>`}}
+ if(view==0)o=programs();else if(view==3)o=volume();else if(view==4)o="<h1>Manual</h1>"+HELP.map(x=>"<section><h2>"+x[0]+"</h2><p>"+x[1]+"</p></section>").join("");
+ else if(view==2){o="<h1>Block "+block()+"</h1><p>Tap a session to open it. Week 5 is the deload.</p><div class=grid style=\"grid-template-columns:64px repeat("+S.plan.length+",1fr)\"><span></span>"+S.plan.map(d=>"<b>"+h(d[0])+"</b>").join("");
+  for(let w=0;w<5;w++){o+="<span>Week "+(w+1)+"</span>";for(let d=0;d<S.plan.length;d++){const done=S.logs[key(w,d)]?.done,cur=n&&n[0]==w&&n[1]==d;o+=`<button class="${done?"on":cur?"next":""}" data-go="${w},${d}">${done?"✓":cur?"Next":"–"}</button>`}}
   o+="</div>"+(n?"":"<button class=main data-new=1>Start the next block</button>")}
  else if(!(pick||n))o="<h1>Block complete</h1><p>Open Mesocycle to start the next one.</p>";
  else{const[w,d]=pick||n,day=S.plan[d],log=S.logs[key(w,d)]||{done:0,ex:{}};
@@ -59,22 +87,24 @@ function render(){
   o+=`<button class=main data-edit=1>${editing?"Save exercises":"Edit exercises"}</button>`+(editing?"":`<button class="main on" data-finish=1>Finish session</button>`)}
  $("app").innerHTML=o+`<p id=note role=status>${h(note)}</p>`}
 function current(i){const[w,d]=pick||next(),e=S.plan[d][1][i],k=key(w,d),log=S.logs[k]||(S.logs[k]={done:0,ex:{}});return log.ex[e.n]||(log.ex[e.n]=rows(e,w).sets)}
-function rest(sec){clearInterval(tm);const end=Date.now()+sec*1000;const tick=()=>{const l=Math.max(0,Math.round((end-Date.now())/1000));$("timer").textContent=l?Math.floor(l/60)+":"+String(l%60).padStart(2,"0"):"Go";if(!l)clearInterval(tm)};tick();tm=setInterval(tick,500)}
 document.addEventListener("change",ev=>{const t=ev.target,v=t.dataset.v;
+ if(t.id=="restore"){if(t.files[0])readBackup(t.files[0]);return}
  if(v){const[i,j,c]=v.split(",").map(Number);current(i)[j][c]=t.value===""?"":Number(t.value);save()}
  else if(t.dataset.f){const f=t.dataset.f,e=S.plan[(pick||next())[1]][1][t.dataset.i],val=t.value.trim();
   if(f=="s")e.s=Math.max(1,parseInt(val)||e.s);else if(f=="r"){if(/^\d+-\d+$/.test(val))e.r=val}else if(val)e.n=val;save()}});
 document.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const d=b.dataset;
- if(b.id=="t1"){view=1;pick=null}else if(b.id=="t2")view=2;
+ if(b.id=="t0")view=0;else if(d.prog){choose(d.prog);view=1}else if(b.id=="t1"){view=1;pick=null}else if(b.id=="t2")view=2;else if(b.id=="t3")view=3;else if(b.id=="t4")view=4;
  else if(d.go){pick=d.go.split(",").map(Number);view=1}
- else if(d.set){const[i,j]=d.set.split(",").map(Number),s=current(i)[j];s[2]=s[2]?0:1;if(s[2])rest(i<2?150:75);save()}
+ else if(d.set){const[i,j]=d.set.split(",").map(Number),s=current(i)[j];s[2]=s[2]?0:1;save()}
  else if(d.add){const a=current(+d.add),x=a[a.length-1];a.push([x[0],x[1],0]);save()}
  else if(d.del){const a=current(+d.del);if(a.length>1&&!a[a.length-1][2]){a.pop();save()}else status(a.length>1?"Untick the last set before removing it.":"Keep at least one set.")}
  else if(d.edit)editing=!editing;
+ else if(d.backup){exportLog();return}
+ else if(d.restore){S=pending;pending=null;pick=null;editing=false;save();note="Backup restored."}
  else if(d.finish){const[w,dd]=pick||next(),l=S.logs[key(w,dd)];
   if(!l||!Object.values(l.ex).some(x=>x.some(s=>s[2]))){status("Tick at least one set before finishing.");return}
   l.done=Date.now();pick=null;view=2;save()}
- else if(d.new){S.block++;pick=null;save()}
+ else if(d.new){if(S.prog){S.blocks=S.blocks||{};S.blocks[S.prog]=block()+1}else S.block++;pick=null;save()}
  render()});
 (async()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x)S=x}catch(e){}
  render();
